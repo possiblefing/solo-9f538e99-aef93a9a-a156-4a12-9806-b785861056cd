@@ -24,6 +24,7 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
 from . import config
+from .errors import ConflictError, UnprocessableError
 from .models import (
     FailureInjection,
     PhaseEvent,
@@ -38,14 +39,6 @@ _WRITES_LIMIT = 200
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
-
-
-class ConflictError(Exception):
-    """A 409-class business rule violation."""
-
-
-class UnprocessableError(Exception):
-    """A 422-class request that the drill refuses to process."""
 
 
 class PvcStore:

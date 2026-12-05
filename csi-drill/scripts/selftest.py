@@ -96,6 +96,16 @@ def main() -> None:
     print(f"{INFO} reset drill to a clean 10 GiB PVC")
     st, body = c.call("POST", "/admin/reset")
     assert st == 200, body
+    # The single-PVC trial write is now gated by the cross-AZ drill's bind:
+    # establish a bound volume so this drill's write checks run unchanged.
+    st, _ = c.call("POST", "/az/volume-requests", {"mode": "auto"})
+    assert st == 201, "could not request an AZ volume"
+    _, az_st = c.call("GET", "/az")
+    op_id = next(o["create_op_id"] for o in az_st["orders"])
+    st, _ = c.call("POST", f"/az/disk-ops/{op_id}/complete")
+    assert st == 200, "could not confirm AZ create"
+    st, _ = c.call("POST", "/az/bind", {})
+    assert st == 200, "could not bind AZ volume"
     check("initial disk and filesystem both 10 GiB",
           body["disk_capacity_gib"] == 10 and body["fs_capacity_gib"] == 10
           and body["target_gib"] == 10)

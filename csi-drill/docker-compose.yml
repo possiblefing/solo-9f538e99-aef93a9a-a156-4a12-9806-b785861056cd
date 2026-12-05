@@ -1,8 +1,8 @@
 services:
   csi-drill:
     build: .
-    image: csi-expansion-drill:latest
-    container_name: csi-expansion-drill
+    image: csi-drills:latest
+    container_name: csi-drills
     ports:
       - "8000:8000"
     environment:
@@ -14,4 +14,7 @@ services:
       CSI_FS_RESIZE_DELAY: "3"
       CSI_WORKER_POLL_INTERVAL: "0.2"
       CSI_MAX_WRITE_BYTES: "67108864"
+      # Cross-AZ drill: two zones, one sample node each (node-<zone>).
+      # Disk create/delete completion and binding are manual.
+      CSI_AZS: "az-a,az-b"
     restart: unless-stopped

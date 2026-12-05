@@ -37,3 +37,11 @@ WORKER_POLL_INTERVAL = _env_float("CSI_WORKER_POLL_INTERVAL", 0.2)
 
 # Cap on a single trial-write (keeps the in-memory store bounded).
 MAX_WRITE_BYTES = _env_int("CSI_MAX_WRITE_BYTES", 64 * 1024 * 1024)
+
+# Sample availability zones for the cross-AZ provisioning drill. Each zone
+# owns exactly one sample node; node schedulability is toggled at runtime.
+AZ_NAMES = [
+    part.strip()
+    for part in os.getenv("CSI_AZS", "az-a,az-b").split(",")
+    if part.strip()
+]

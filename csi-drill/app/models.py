@@ -109,3 +109,124 @@ class ConfigResponse(BaseModel):
 class FailureInjection(BaseModel):
     fail_next_fs_expansions: int = Field(default=0, ge=0, le=99)
     fail_next_disk_expansions: int = Field(default=0, ge=0, le=99)
+
+
+# ---------------------------------------------------------------------------
+# Cross-availability-zone provisioning drill
+# ---------------------------------------------------------------------------
+
+OrderStatus = Literal[
+    "queued",            # wait-mode request parked until older disks clean up
+    "none",              # request accepted, create not issued yet (transient)
+    "creating",          # disk create outstanding (manual completion)
+    "created",           # create confirmed and bindable
+    "created_unbindable",# create confirmed but cannot bind (frozen/superseded)
+    "cleaning",          # soft delete outstanding; still counts as occupancy
+    "cleaned",           # delete confirmed; occupancy released
+    "cancelled",         # retired before any disk was created
+]
+
+
+class AZCreateRequest(BaseModel):
+    zone: str = Field(
+        default="",
+        description="Target availability zone. Leave empty to auto-pick among "
+                    "zones whose sample node is schedulable.",
+    )
+    mode: Literal["auto", "wait", "prebuild"] = Field(
+        default="auto",
+        description=(
+            "auto: only when the previous order is settled. "
+            "wait: switch zones only after the old order's disk cleanup is "
+            "confirmed. prebuild: create in another zone now while the old "
+            "disk is retired and cleaned up."),
+    )
+
+
+class AZNodeUpdate(BaseModel):
+    schedulable: Optional[bool] = Field(
+        default=None, description="Whether the sample node accepts Pods")
+
+
+class AZBindRequest(BaseModel):
+    node: Optional[str] = Field(
+        default=None,
+        description="Optional sample-node name to bind on; must match the "
+                    "selected zone's node.",
+    )
+
+
+class AZZone(BaseModel):
+    zone: str
+    node: str
+    schedulable: bool
+    creating: int
+    created: int
+    cleaning: int
+    occupancy: int
+
+
+class AZPodSelection(BaseModel):
+    selected_zone: Optional[str]
+    selected_node: Optional[str]
+    candidates: List[str]
+    would_bind: bool
+
+
+class AZOrder(BaseModel):
+    order_id: int
+    requested_zone: str
+    zone: str
+    node: str
+    status: OrderStatus
+    create_state: str
+    effective: bool
+    bindable: bool
+    frozen_at_create: bool
+    disk_live: bool
+    create_op_id: Optional[int]
+    delete_op_id: Optional[int]
+    note: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class AZDiskOp(BaseModel):
+    op_id: int
+    order_id: int
+    zone: str
+    kind: Literal["create", "delete"]
+    state: Literal["creating", "created", "deleting", "deleted"]
+    outstanding: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class AZHistoryEvent(BaseModel):
+    at: datetime
+    kind: str
+    detail: str
+
+
+class AZStatusResponse(BaseModel):
+    zones: List[AZZone]
+    total_occupancy: int
+    schedulable_zones: List[str]
+    pod_zone_selection: AZPodSelection
+    current_order_id: Optional[int]
+    orders: List[AZOrder]
+    disk_ops: List[AZDiskOp]
+    bound: bool
+    bound_order_id: Optional[int]
+    bound_zone: Optional[str]
+    bound_node: Optional[str]
+    bound_at: Optional[datetime]
+    allowed_writes: int
+    refused_writes: int
+    history: List[AZHistoryEvent]
+
+
+class AZConfigResponse(BaseModel):
+    zones: List[str]
+    note: str = ("Each zone has one sample node. Disk create/delete completion "
+                 "and binding are manual; no wall-clock timing is simulated.")
